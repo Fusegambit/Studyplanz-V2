@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyPlanz - Advanced Productivity Ecosystem</title>
+    <style>
+        :root {
+            --bg-main: #1e1f22;
+            --bg-sidebar: #2b2d31;
+            --bg-card: rgba(43, 45, 49, 0.75);
+            --bg-input: #313338;
+            --text-main: #f2f3f5;
+            --text-muted: #b5bac1;
+            --border-glass: rgba(255, 255, 255, 0.06);
+            --accent: #5865f2;
+            --accent-hover: #4752c4;
+            --success: #23a559;
+            --warning: #f0b232;
+            --danger: #da373c;
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            --font-size: 14px;
+        }
+
+        [data-theme="light"] {
+            --bg-main: #f2f3f5;
+            --bg-sidebar: #e3e5e8;
+            --bg-card: rgba(255, 255, 255, 0.8);
+            --bg-input: #ffffff;
+            --text-main: #313338;
+            --text-muted: #5c5e66;
+            --border-glass: rgba(0, 0, 0, 0.08);
+            --accent: #4752c4;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background-color: var(--bg-main); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; font-size: var(--font-size); transition: background-color 0.3s; }
+
+        /* App Container Layout */
+        .sidebar { width: 260px; background-color: var(--bg-sidebar); padding: 24px 16px; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid var(--border-glass); transition: var(--transition); z-index: 10; }
+        .sidebar.collapsed { width: 70px; }
+        .sidebar.collapsed .nav-text, .sidebar.collapsed .sidebar-brand h2 { display: none; }
+        .sidebar-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; padding: 0 12px; }
+        
+        .nav-btn { background: transparent; border: none; color: var(--text-muted); text-align: left; padding: 12px; border-radius: var(--radius-md); cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 12px; font-size: 0.95rem; width: 100%; }
+        .nav-btn:hover, .nav-btn.active { background-color: var(--bg-card); color: var(--text-main); }
+        .nav-btn.active { border-left: 4px solid var(--accent); }
+
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+        
+        /* Top Navigation Header */
+        .topbar { height: 75px; padding: 0 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); background: rgba(30, 31, 34, 0.3); backdrop-filter: blur(12px); }
+        .topbar-right { display: flex; gap: 16px; align-items: center; }
+        .search-container input { background: var(--bg-input); border: 1px solid var(--border-glass); padding: 8px 16px; border-radius: var(--radius-md); color: var(--text-main); width: 220px; outline: none; }
+        
+        .action-icon { background: var(--bg-input); border: 1px solid var(--border-glass); color: var(--text-main); padding: 8px 14px; border-radius: var(--radius-md); cursor: pointer; position: relative; }
+        .notif-badge { position: absolute; top: -4px; right: -4px; background: var(--danger); width: 8px; height: 8px; border-radius: 50%; display: none; }
+
+        /* Main Scrolling Canvas Contexts */
+        .content-body { flex: 1; overflow-y: auto; padding: 32px 40px; position: relative; }
+        .view-panel { display: none; animation: viewFade 0.3s ease-in-out forwards; }
+        .view-panel.active { display: block; }
+        @keyframes viewFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* UI Structural Architecture components */
+        .grid-3x3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 24px; }
+        .grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+        @media(max-width: 900px) { .grid-2x2 { grid-template-columns: 1fr; } }
+        
+        .card { background: var(--bg-card); backdrop-filter: blur(16px); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 24px; box-shadow: 0 8px 32px rgba(0,0,0,0.2); position: relative; margin-bottom: 24px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        
+        /* Typography Rulesets */
+        h1 { font-size: 2rem; font-weight: 700; margin-bottom: 8px; }
+        h2 { font-size: 1.4rem; font-weight: 600; }
+        h3 { font-size: 1.1rem; font-weight: 600; }
+        
+        /* Interactive Elements & Modals */
+        .btn { background: var(--accent); color: white; border: none; padding: 10px 20px; border-radius: var(--radius-md); cursor: pointer; font-weight: 600; transition: var(--transition); display: inline-flex; align-items: center; gap: 8px; }
+        .btn:hover { background: var(--accent-hover); }
+        .btn-secondary { background: var(--bg-input); border: 1px solid var(--border-glass); color: var(--text-main); }
+        .btn-danger { background: var(--danger); }
+        .btn-danger:hover { background: #b02a2e; }
+
+        /* System Specific UI Architecture */
+        /* Stats Dashboard Micro-Cards */
+        .stat-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-top: 16px; }
+        .mini-stat { background: var(--bg-input); border: 1px solid var(--border-glass); padding: 16px; border-radius: var(--radius-md); text-align: center; }
+        .mini-stat h4 { font-size: 1.8rem; color: var(--accent); }
+
+        /* Progress Framework Components */
+        .progress-bar-container { background: var(--bg-input); height: 10px; border-radius: 5px; width: 100%; overflow: hidden; margin-top: 6px; }
+        .progress-bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.5s ease-out; }
+
+        /* Items Lists Layout Configurations */
+        .data-item-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: var(--bg-input); border: 1px solid var(--border-glass); border-radius: var(--radius-md); margin-bottom: 10px; transition: var(--transition); }
+        .data-item-row:hover { transform: translateX(4px); }
+        .tag { padding: 4px 10px; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: bold; text-transform: uppercase; }
+        
+        /* Interactive Dynamic Calendar Structure */
+        .calendar-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; }
+        .calendar-day-header { font-weight: bold; padding: 10px 0; color: var(--text-muted); }
+        .calendar-cell { aspect-ratio: 1.2; background: var(--bg-input); border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 6px; position: relative; cursor: pointer; transition: var(--transition); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; }
+        .calendar-cell:hover { background: var(--bg-card); }
+        .calendar-cell.today { border: 2px solid var(--accent); }
+        .calendar-cell .day-num { font-weight: 600; }
+        .calendar-events-holder { display: flex; flex-direction: column; gap: 2px; width: 100%; overflow: hidden; }
+        .cal-event-dot { font-size: 0.65rem; padding: 2px 4px; border-radius: 3px; background: var(--accent); color: white; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; text-align: left; }
+
+        /* Pomodoro System Panel Layout */
+        .timer-wrapper { text-align: center; padding: 40px 0; }
+        .timer-ring-container { position: relative; width: 240px; height: 240px; margin: 0 auto 32px auto; }
+        .timer-time-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 3.5rem; font-weight: 700; }
+        .timer-modes { display: flex; justify-content: center; gap: 12px; margin-bottom: 24px; }
+
+        /* Heatmap Component Grid Structure */
+        .heatmap-grid { display: grid; grid-template-columns: repeat(15, 1fr); gap: 4px; margin-top: 12px; max-width: 100%; overflow-x: auto; }
+        .heatmap-cell { aspect-ratio: 1; background: var(--bg-input); border-radius: 3px; min-width: 14px; transition: var(--transition); position: relative; }
+        .heatmap-cell:hover::after { content: attr(data-date); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #000; color: #fff; padding: 4px; border-radius: 4px; font-size: 0.7rem; white-space: nowrap; z-index: 5; }
+
+        /* Unified Overlay Modals Wrapper Framework */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 100; display: none; justify-content: center; align-items: center; }
+        .modal-window { background: var(--bg-sidebar); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 32px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 40px rgba(0,0,0,0.4); animation: modalOpen 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+        @keyframes modalOpen { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .form-group { margin-bottom: 16px; display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
+        .form-group input, .form-group select, .form-group textarea { background: var(--bg-input); border: 1px solid var(--border-glass); padding: 10px; border-radius: var(--radius-md); color: var(--text-main); outline: none; width: 100%; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        /* Notification Tray View Dropdown */
+        .notif-tray { position: absolute; top: 70px; right: 40px; width: 320px; background: var(--bg-sidebar); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 16px; box-shadow: 0 12px 24px rgba(0,0,0,0.3); display: none; z-index: 50; max-height: 400px; overflow-y: auto; }
+        .notif-item { padding: 10px; border-bottom: 1px solid var(--border-glass); font-size: 0.85rem; }
+        .notif-item:last-child { border-bottom: none; }
+
+        /* Achievements Badge Layout Matrix */
+        .achievement-matrix { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+        .badge-box { background: var(--bg-input); border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 16px; display: flex; align-items: center; gap: 12px; opacity: 0.4; transition: var(--transition); }
+        .badge-box.unlocked { opacity: 1; border-color: var(--warning); background: rgba(240, 178, 50, 0.05); }
+        .badge-icon { font-size: 2rem; }
+
+        /* Interactive Music Engine UI Layout */
+        .music-widget { display: flex; align-items: center; justify-content: space-between; background: var(--bg-input); padding: 12px 20px; border-radius: var(--radius-md); margin-top: 12px; border: 1px solid var(--border-glass); }
+
+        /* Canvas Analytics Containers */
+        .chart-frame { width: 100%; height: 200px; position: relative; margin-top: 16px; }
+        canvas { width: 100% !important; height: 100% !important; }
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar" id="sidebar-context">
+        <div class="sidebar-brand">
+            <h2>📚 StudyPlanz</h2>
+        </div>
+        <button class="nav-btn active" onclick="switchView('dashboard')"><span>🏠</span><span class="nav-text">Dashboard</span></button>
+        <button class="nav-btn" onclick="switchView('subjects')"><span>📖</span><span class="nav-text">Subjects</span></button>
+        <button class="nav-btn" onclick="switchView('tasks')"><span>✅</span><span class="nav-text">Study Tasks</span></button>
+        <button class="nav-btn" onclick="switchView('exams')"><span>🎯</span><span class="nav-text">Exam Tracker</span></button>
+        <button class="nav-btn" onclick="switchView('calendar')"><span>📅</span><span class="nav-text">Calendar</span></button>
+        <button class="nav-btn" onclick="switchView('timer')"><span>⏱️</span><span class="nav-text">Study Timer</span></button>
+        <button class="nav-btn" onclick="switchView('goals')"><span>🚀</span><span class="nav-text">Goals</span></button>
+        <button class="nav-btn" onclick="switchView('statistics')"><span>📊</span><span class="nav-text">Statistics</span></button>
+        <button class="nav-btn" onclick="switchView('settings')"><span>⚙️</span><span class="nav-text">Settings</span></button>
+        <div style="margin-top: auto;">
+            <button class="nav-btn" onclick="toggleSidebar()"><span>↔️</span><span class="nav-text">Collapse Sidebar</span></button>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <h2 id="live-date-string" style="font-size: 1.15rem;">Wednesday, June 3</h2>
+                <p id="live-time-string" style="font-size: 0.85rem; color: var(--text-muted);">10:21:00 PM</p>
+            </div>
+            <div class="topbar-right">
+                <div class="search-container">
+                    <input type="text" id="global-search-input" placeholder="Global search..." oninput="triggerGlobalSearch(this.value)">
+                </div>
+                <button class="action-icon" onclick="toggleThemeEngine()">🌓</button>
+                <button class="action-icon" onclick="toggleNotificationTray()">🔔<div class="notif-badge" id="tray-badge"></div></button>
+                <button class="action-icon" onclick="switchView('settings')">👤</button>
+            </div>
+            <div class="notif-tray" id="notification-tray-element">
+                <h4 style="margin-bottom: 10px; border-bottom: 1px solid var(--border-glass); padding-bottom: 6px;">Notification History</h4>
+                <div id="notification-history-target"></div>
+            </div>
+        </header>
+
+        <div class="content-body">
+
+            <div id="view-dashboard" class="view-panel active">
+                <div class="card" style="background: linear-gradient(135deg, rgba(88,101,242,0.15), rgba(43,45,49,0.6));">
+                    <h1 id="dynamic-greeting-target">Good Evening, Student!</h1>
+                    <p style="margin-bottom: 12px;">Ready to crush your targets today?</p>
+                    <p id="dashboard-quote-target" style="font-style: italic; color: var(--accent); font-weight: 500;"></p>
+                </div>
+                <div class="stat-strip" style="margin-bottom: 24px;">
+                    <div class="mini-stat"><h4 id="dash-stat-done">0</h4><p>Completed</p></div>
+                    <div class="mini-stat"><h4 id="dash-stat-remain">0</h4><p>Remaining</p></div>
+                    <div class="mini-stat"><h4 id="dash-stat-subs">0</h4><p>Subjects</p></div>
+                    <div class="mini-stat"><h4 id="dash-stat-exams">0</h4><p>Upcoming Exams</p></div>
+                    <div class="mini-stat"><h4 id="dash-stat-hours">0h</h4><p>Studied Today</p></div>
+                    <div class="mini-stat"><h4 id="dash-stat-streak">0d</h4><p>Current Streak</p></div>
+                </div>
+                <div class="grid-2x2">
+                    <div class="card">
+                        <h3>Today's Schedule & Tasks</h3>
+                        <div id="dash-today-tasks-target" style="margin-top: 12px;"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Subject Progress Metrics</h3>
+                        <div id="dash-subject-progress-target" style="margin-top: 12px;"></div>
+                    </div>
+                </div>
+                <div class="grid-2x2">
+                    <div class="card">
+                        <h3>Nearest Impending Exams</h3>
+                        <div id="dash-upcoming-exams-target" style="margin-top: 12px;"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Quick Notes & Focus Environment</h3>
+                        <textarea id="dashboard-quick-notes" placeholder="Jot down quick thoughts here... (auto-saves)" style="width:100%; height:80px; background:var(--bg-input); border:1px solid var(--border-glass); border-radius:var(--radius-md); color:var(--text-main); padding:10px; margin-top:10px; outline:none; resize:none;" oninput="saveQuickNotes(this.value)"></textarea>
+                        <div class="music-widget">
+                            <div>🎵 <strong>Ambient Study Stream</strong><p style="font-size:0.75rem; color:var(--text-muted)">Lo-Fi Synthetic Frequency Generator</p></div>
+                            <button class="btn btn-secondary" id="synth-audio-toggle" onclick="toggleAudioSynthesizer()">Play Stream</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-subjects" class="view-panel">
+                <div class="card-header">
+                    <h2>Subject Management Modules</h2>
+                    <button class="btn" onclick="openControlModal('subject')">➕ Add Subject</button>
+                </div>
+                <div class="form-row" style="margin-bottom: 20px; max-width: 500px;">
+                    <select id="filter-subject-sort" onchange="renderSubjectsView()" style="background:var(--bg-card); color:var(--text-main); padding:8px; border-radius:var(--radius-md); border:1px solid var(--border-glass)">
+                        <option value="name">Sort by Name</option>
+                        <option value="priority">Sort by Priority</option>
+                        <option value="grade">Sort by Target Grade</option>
+                    </select>
+                </div>
+                <div id="subjects-matrix-target" class="grid-3x3"></div>
+            </div>
+
+            <div id="view-tasks" class="view-panel">
+                <div class="card-header">
+                    <h2>Advanced Task Matrix Management</h2>
+                    <div style="display:flex; gap:10px;">
+                        <button class="btn btn-secondary" onclick="bulkTaskOperation('complete')">Bulk Complete</button>
+                        <button class="btn btn-danger" onclick="bulkTaskOperation('delete')">Bulk Clear</button>
+                        <button class="btn" onclick="openControlModal('task')">➕ Create Task</button>
+                    </div>
+                </div>
+                <div class="card" style="display:flex; gap:12px; flex-wrap:wrap; padding:16px; margin-bottom:20px;">
+                    <select id="filter-task-subject" onchange="renderTasksView()" style="background:var(--bg-input); color:var(--text-main); padding:8px; border-radius:var(--radius-md); border:1px solid var(--border-glass);"><option value="all">All Subjects</option></select>
+                    <select id="filter-task-priority" onchange="renderTasksView()" style="background:var(--bg-input); color:var(--text-main); padding:8px; border-radius:var(--radius-md); border:1px solid var(--border-glass);"><option value="all">All Priorities</option><option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option></select>
+                    <select id="filter-task-sort" onchange="renderTasksView()" style="background:var(--bg-input); color:var(--text-main); padding:8px; border-radius:var(--radius-md); border:1px solid var(--border-glass);"><option value="date">Sort by Due Date</option><option value="priority">Sort by Priority</option><option value="difficulty">Sort by Difficulty</option></select>
+                </div>
+                <div id="tasks-list-target"></div>
+            </div>
+
+            <div id="view-exams" class="view-panel">
+                <div class="card-header">
+                    <h2>Impending Exam Deadlines Tracker</h2>
+                    <button class="btn" onclick="openControlModal('exam')">➕ Log New Exam</button>
+                </div>
+                <div id="exams-matrix-target" class="grid-2x2"></div>
+            </div>
+
+            <div id="view-calendar" class="view-panel">
+                <div class="card">
+                    <div class="calendar-controls">
+                        <h2 id="calendar-month-title">June 2026</h2>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn btn-secondary" onclick="shiftCalendarMonth(-1)">◀ Prev</button>
+                            <button class="btn btn-secondary" onclick="shiftCalendarMonth(1)">Next ▶</button>
+                        </div>
+                    </div>
+                    <div class="calendar-grid" id="calendar-grid-render-target"></div>
+                </div>
+            </div>
+
+            <div id="view-timer" class="view-panel">
+                <div class="card" style="max-width: 600px; margin: 0 auto;">
+                    <div class="timer-wrapper">
+                        <div class="timer-modes">
+                            <button class="btn btn-secondary" id="pomo-m-25" onclick="setTimerConfigMode(25, 5, '25/5')">25 / 5</button>
+                            <button class="btn btn-secondary" id="pomo-m-50" onclick="setTimerConfigMode(50, 10, '50/10')">50 / 10</button>
+                            <button class="btn btn-secondary" id="pomo-m-90" onclick="setTimerConfigMode(90, 20, '90/20')">90 / 20</button>
+                            <button class="btn btn-secondary" id="pomo-m-custom" onclick="triggerCustomTimerPrompt()">Custom</button>
+                        </div>
+                        <div class="timer-ring-container">
+                            <svg width="240" height="240" style="transform: rotate(-90deg)">
+                                <circle cx="120" cy="120" r="110" stroke="var(--bg-input)" stroke-width="8" fill="transparent"/>
+                                <circle id="timer-progress-svg-circle" cx="120" cy="120" r="110" stroke="var(--accent)" stroke-width="8" fill="transparent" stroke-dasharray="691" stroke-dashoffset="0" style="transition: stroke-dashoffset 1s linear;"/>
+                            </svg>
+                            <div class="timer-time-text" id="timer-countdown-clock-digits">25:00</div>
+                        </div>
+                        <p id="timer-state-label-string" style="margin-bottom:20px; font-weight:600; text-transform:uppercase; color:var(--text-muted)">Focus Session Active</p>
+                        <div style="display: flex; justify-content: center; gap: 12px;">
+                            <button class="btn" id="timer-toggle-action-btn" onclick="toggleTimerExecutionState()">Start Focus</button>
+                            <button class="btn btn-secondary" onclick="resetTimerEngineState()">Reset</button>
+                            <button class="btn btn-secondary" onclick="skipTimerIntervalStep()">Skip</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-goals" class="view-panel">
+                <div class="card-header">
+                    <h2>Strategic Milestones & Goals Tracking</h2>
+                    <button class="btn" onclick="openControlModal('goal')">➕ Instantiate Goal</button>
+                </div>
+                <div id="goals-list-target"></div>
+            </div>
+
+            <div id="view-statistics" class="view-panel">
+                <h2>Productivity Intelligence Data Insights</h2>
+                <div class="grid-2x2" style="margin-top:20px;">
+                    <div class="card">
+                        <h3>Weekly Study Volumetrics (Hours)</h3>
+                        <div class="chart-frame"><canvas id="canvas-chart-bar"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <h3>Task Domain Distribution</h3>
+                        <div class="chart-frame"><canvas id="canvas-chart-pie"></canvas></div>
+                    </div>
+                </div>
+                <div class="grid-2x2">
+                    <div class="card">
+                        <h3>Activity Consistency Mapping (Heatmap)</h3>
+                        <div class="heatmap-grid" id="heatmap-render-target"></div>
+                    </div>
+                    <div class="card">
+                        <h3>Milestone Achievements Verification Matrix</h3>
+                        <div class="achievement-matrix" id="achievements-render-target"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-settings" class="view-panel">
+                <div class="card" style="max-width: 600px;">
+                    <h2>System Control Panel Configuration</h2>
+                    <hr style="border:none; border-top:1px solid var(--border-glass); margin:20px 0;">
+                    <div class="form-group">
+                        <label>Visual UI Theme Engine State</label>
+                        <button class="btn btn-secondary" onclick="toggleThemeEngine()">Toggle Dark / Light Mode Palette</button>
+                    </div>
+                    <div class="form-group">
+                        <label>Application Layout Global Type-Scale Size Scaling</label>
+                        <select onchange="updateApplicationGlobalFontSize(this.value)" style="background:var(--bg-input); color:var(--text-main); padding:10px; border-radius:var(--radius-md); border:1px solid var(--border-glass)">
+                            <option value="13px">Compact Layout Scaling</option>
+                            <option value="14px" selected>Balanced Standard UI Scaling</option>
+                            <option value="16px">High Accessibility Structural Scaling</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-top:24px;">
+                        <label>Application Ecosystem Local Storage System Interactivity</label>
+                        <div style="display:flex; gap:10px; margin-top:6px;">
+                            <button class="btn" onclick="exportEcosystemStateDataDataPackage()">Export Data Package</button>
+                            <button class="btn btn-secondary" onclick="document.getElementById('import-file-trigger').click()">Import State Data</button>
+                            <input type="file" id="import-file-trigger" style="display:none;" onchange="importEcosystemStateDataPackage(this)">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-top:20px;">
+                        <button class="btn btn-danger" onclick="hardResetAppEcosystemContextData()">Hard Reset Application Ecosystem Data</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <div class="modal-overlay" id="master-modal-overlay-portal" onclick="closeControlModalOutsideClick(event)">
+        <div class="modal-window" id="modal-window-content-injection-box"></div>
+    </div>
+
+    <script>
+        // Global Application Stateful Storage State Object Map
+        let systemState = {
+            subjects: [],
+            tasks: [],
+            exams: [],
+            goals: [],
+            historyLog: [],
+            quickNotes: "",
+            theme: "dark",
+            fontSize: "14px",
+            streakCounter: 3,
+            notifications: []
+        };
+
+        // Quote Array Matrix Content Generator Pool
+        const motivationalQuotes = [
+            "Success is the accumulation of microscopic tasks, sustained systematically over intervals.",
+            "Deep focus architectures are optimized via complete mechanical concentration.",
+            "Energy tracking beats time tracking; optimize structural comprehension parameters.",
+            "The mind adapts dynamically to high informational density workloads over time.",
+            "Your focus capacity expands exactly in proportion to operational consistency."
+        ];
+
+        // Global Navigation View Panel Switch Controller Routing Engine
+        function switchView(targetViewId) {
+            document.querySelectorAll('.view-panel').forEach(panel => panel.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            
+            const activePanel = document.getElementById(`view-${targetViewId}`);
+            if(activePanel) activePanel.classList.add('active');
+            
+            const triggeringBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.getAttribute('onclick').includes(targetViewId));
+            if(triggeringBtn) triggeringBtn.classList.add('active');
+            
+            // Execute automated Context View Render Pipelines
+            if(targetViewId === 'dashboard') renderDashboardView();
+            if(targetViewId === 'subjects') renderSubjectsView();
+            if(targetViewId === 'tasks') renderTasksView();
+            if(targetViewId === 'exams') renderExamsView();
+            if(targetViewId === 'calendar') populateCalendarEngineGrid();
+            if(targetViewId === 'goals') renderGoalsView();
+            if(targetViewId === 'statistics') executeAnalyticsRenderPipelines();
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar-context').classList.toggle('collapsed');
+        }
+
+        // State Integrity Persistence Infrastructure Engine Hooks
+        function synchronizeStateToLocalStorage() {
+            localStorage.setItem('studyplanz_v2_core_state', JSON.stringify(systemState));
+            processSystemAchievementsEngine();
+        }
+
+        function loadStateFromLocalStorage() {
+            const rawData = localStorage.getItem('studyplanz_v2_core_state');
+            if(rawData) {
+                try {
+                    systemState = JSON.parse(rawData);
+                    // Standard Data Fallbacks
+                    if(!systemState.subjects) systemState.subjects = [];
+                    if(!systemState.tasks) systemState.tasks = [];
+                    if(!systemState.exams) systemState.exams = [];
+                    if(!systemState.goals) systemState.goals = [];
+                    if(!systemState.historyLog) systemState.historyLog = [];
+                    if(!systemState.notifications) systemState.notifications = [];
+                } catch(e) {
+                    console.error("State hydration vector failure, initializing standard fallback matrix.", e);
+                }
+            } else {
+                seedInitialStateMockData();
+            }
+            applyConfiguredSystemThemeEngineState();
+            updateApplicationGlobalFontSize(systemState.fontSize || "14px");
+            renderGlobalNotificationElements();
+        }
+
+        function seedInitialStateMockData() {
+            systemState.subjects = [
+                { id: "s1", name: "Mathematics Vector Calculus", color: "#5865f2", teacher: "Dr. Gauss", note: "Focus on vector transformations.", target: 95, current: 88, hours: 14, priority: "High" },
+                { id: "s2", name: "Quantum Physics Foundations", color: "#da373c", teacher: "Prof. Dirac", note: "Review wave function mechanics.", target: 90, current: 74, hours: 22, priority: "Urgent" }
+            ];
+            systemState.tasks = [
+                { id: "t1", title: "Derive Green's Theorem Worksheet", desc: "Problems 1 through 15 complete proof loops", subject: "s1", priority: "High", difficulty: "Hard", estTime: 120, dueDate: "2026-06-08", dueTime: "14:00", status: "In Progress", tags: "Calculus" },
+                { id: "t2", title: "Read Dirac Delta Function Analysis", desc: "Chapter 4 contextual analysis frameworks", subject: "s2", priority: "Urgent", difficulty: "Extreme", estTime: 90, dueDate: "2026-06-04", dueTime: "09:00", status: "Not Started", tags: "Quantum" }
+            ];
+            systemState.exams = [
+                { id: "e1", name: "Midterm Integration Mechanics Exam", subject: "s1", date: "2026-06-15", time: "10:00", location: "Hall C", weight: 30, target: 90, importance: "High" }
+            ];
+            systemState.goals = [
+                { id: "g1", type: "Weekly", desc: "Log 15 Total Focused Pomodoro Hours", deadline: "2026-06-07", priority: "High", completed: false }
+            ];
+            systemState.historyLog = ["2026-06-01", "2026-06-02", "2026-06-03"];
+            synchronizeStateToLocalStorage();
+        }
+
+        // Global Automated Notification Stack Dispatch Mechanics
+        function dispatchSystemNotification(title, message) {
+            const trackingObject = {
+                id: Date.now(),
+                timestamp: new Date().toLocaleTimeString(),
+                title: title,
+                message: message
+            };
+            systemState.notifications.unshift(trackingObject);
+            if(systemState.notifications.length > 25) systemState.notifications.pop();
+            
+            synchronizeStateToLocalStorage();
+            renderGlobalNotificationElements();
+            
+            // Build non-intrusive runtime toast animation element layout
+            const toast = document.createElement('div');
+            toast.style.position = 'fixed';
+            toast.style.bottom = '20px';
+            toast.style.right = '20px';
+            toast.style.background = 'var(--bg-sidebar)';
+            toast.style.border = '1px solid var(--accent)';
+            toast.style.padding = '16px';
+            toast.style.borderRadius = 'var(--radius-md)';
+            toast.style.zIndex = '500';
+            toast.style.boxShadow = '0 10px 30px rgba(0,0,0,0.5)';
+            toast.innerHTML = `<strong>${title}</strong><p style="font-size:0.8rem;color:var(--text-muted)">${message}</p>`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        function renderGlobalNotificationElements() {
+            const container = document.getElementById('notification-history-target');
+            const badge = document.getElementById('tray-badge');
+            container.innerHTML = "";
+            
+            if(systemState.notifications.length === 0) {
+                container.innerHTML = `<p style="font-size:0.8rem;color:var(--text-muted);text-align:center;padding:20px 0;">No notifications logged.</p>`;
+                badge.style.display = "none";
+                return;
+            }
+            
+            badge.style.display = "block";
+            systemState.notifications.forEach(n => {
+                const item = document.createElement('div');
+                item.className = "notif-item";
+                item.innerHTML = `<strong>[${n.timestamp}] ${n.title}</strong><p style="color:var(--text-muted);margin-top:2px;">${n.message}</p>`;
+                container.appendChild(item);
+            });
+        }
+
+        function toggleNotificationTray() {
+            const tray = document.getElementById('notification-tray-element');
+            tray.style.display = (tray.style.display === 'block') ? 'none' : 'block';
+        }
+
+        // Core Application Layout Global Time Management Systems Loops
+        function executeSystemClockEngineLoop() {
+            const now = new Date();
+            document.getElementById('live-date-string').innerText = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+            document.getElementById('live-time-string').innerText = now.toLocaleTimeString('en-US');
+            
+            // Generate Context Greeting String Architecture
+            const currentHour = now.getHours();
+            let textGreeting = "Good Evening, Developer!";
+            if(currentHour < 12) textGreeting = "Good Morning, Scholar!";
+            else if(currentHour < 18) textGreeting = "Good Afternoon, Academic!";
+            document.getElementById('dynamic-greeting-target').innerText = textGreeting;
+        }
+
+        // Global Client Side Theme Engine Pipeline Controller
+        function toggleThemeEngine() {
+            systemState.theme = (systemState.theme === 'dark') ? 'light' : 'dark';
+            applyConfiguredSystemThemeEngineState();
+            synchronizeStateToLocalStorage();
+        }
+
+        function applyConfiguredSystemThemeEngineState() {
+            if(systemState.theme === 'light') {
+                document.body.setAttribute('data-theme', 'light');
+            } else {
+                document.body.removeAttribute('data-theme');
+            }
+        }
+
+        function updateApplicationGlobalFontSize(targetValue) {
+            systemState.fontSize = targetValue;
+            document.documentElement.style.setProperty('--font-size', targetValue);
+            synchronizeStateToLocalStorage();
+        }
+
+        // 1. DASHBOARD OVERVIEW RENDERING LOGIC PIPELINE
+        function renderDashboardView() {
+            // Apply randomized quote block
+            const index = Math.floor(Math.random() * motivationalQuotes.length);
+            document.getElementById('dashboard-quote-target').innerText = `"${motivationalQuotes[index]}"`;
+            
+            // Hydrate quick numbers contexts structures
+            const activeTasks = systemState.tasks.filter(t => t.status !== 'Completed');
+            const doneTasks = systemState.tasks.filter(t => t.status === 'Completed');
+            
+            document.getElementById('dash-stat-done').innerText = doneTasks.length;
+            document.getElementById('dash-stat-remain').innerText = activeTasks.length;
+            document.getElementById('dash-stat-subs').innerText = systemState.subjects.length;
+            document.getElementById('dash-stat-exams').innerText = systemState.exams.length;
+            document.getElementById('dash-stat-streak').innerText = `${systemState.streakCounter}d`;
+            
+            // Calculate Total Accumulated Focus Engine Duration Output Time parameters
+            let accumulatedHours = 0;
+            systemState.subjects.forEach(s => accumulatedHours += (Number(s.hours) || 0));
+            document.getElementById('dash-stat-hours').innerText = `${accumulatedHours}h`;
+            
+            // Hydrate dashboard note text input from memory buffer 
+            document.getElementById('dashboard-quick-notes').value = systemState.quickNotes || "";
+            
+            // Render specific dashboard micro lists targeting current date contexts
+            renderDashboardTodaySchedule(activeTasks);
+            renderDashboardSubjectProgressGrid();
+            renderDashboardImpendingExams();
+        }
+
+        function saveQuickNotes(textValue) {
+            systemState.quickNotes = textValue;
+            localStorage.setItem('studyplanz_v2_core_state', JSON.stringify(systemState));
+        }
+
+        function renderDashboardTodaySchedule(activeTasks) {
+            const container = document.getElementById('dash-today-tasks-target');
+            container.innerHTML = "";
+            // Check if items are due today or overdue
+            if(activeTasks.length === 0) {
+                container.innerHTML = `<p style="font-size:0.85rem;color:var(--text-muted)">All clear! No tasks remaining.</p>`;
+                return;
+            }
+            activeTasks.slice(0, 4).forEach(t => {
+                const matchedSub = systemState.subjects.find(s => s.id === t.subject);
+                const subLabel = matchedSub ? matchedSub.name : "General Workspace";
+                const colorCode = matchedSub ? matchedSub.color : "var(--accent)";
+                
+                const element = document.createElement('div');
+                element.className = "data-item-row";
+                element.innerHTML = `
+                    <div>
+                        <strong>${t.title}</strong>
+                        <p style="font-size:0.75rem;color:var(--text-muted)">${subLabel} • Due: ${t.dueDate}</p>
+                    </div>
+                    <span class="tag" style="background:rgba(88,101,242,0.1);color:${colorCode};border:1px solid ${colorCode}">${t.priority}</span>
+                `;
+                container.appendChild(element);
+            });
+        }
+
+        function renderDashboardSubjectProgressGrid() {
+            const container = document.getElementById('dash-subject-progress-target');
+            container.innerHTML = "";
+            if(systemState.subjects.length === 0) {
+                container.innerHTML = `<p style="font-size:0.85rem;color:var(--text-muted)">No metrics recorded. Instantiate your first subject node module.</p>`;
+                return;
+            }
+            systemState.subjects.slice(0, 3).forEach(s => {
+                const deltaPercentage = Math.min(100, Math.round((s.current / s.target) * 100)) || 0;
+                const wrapper = document.createElement('div');
+                wrapper.style.marginBottom = "12px";
+                wrapper.innerHTML = `
+                    <div style="display:flex; justify-content:between; font-size:0.85rem;">
+                        <span style="flex:1; font-weight:600;">${s.name}</span>
+                        <span style="color:var(--text-muted)">${s.current}% / ${s.target}% Target</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" style="width:${deltaPercentage}%; background:${s.color}"></div>
+                    </div>
+                `;
+                container.appendChild(wrapper);
+            });
+        }
+
+        function renderDashboardImpendingExams() {
+            const container = document.getElementById('dash-upcoming-exams-target');
+            container.innerHTML = "";
+            if(systemState.exams.length === 0) {
+                container.innerHTML = `<p style="font-size:0.85rem;color:var(--text-muted)">No upcoming exams recorded.</p>`;
+                return;
+            }
+            systemState.exams.slice(0, 2).forEach(e => {
+                const differenceTime = new Date(e.date) - new Date();
+                const differenceDays = Math.ceil(differenceTime / (1000 * 60 * 60 * 24));
+                let proximityIndicatorColor = "var(--success)";
+                if(differenceDays <= 3) proximityIndicatorColor = "var(--danger)";
+                else if(differenceDays <= 7) proximityIndicatorColor = "var(--warning)";
+
+                const element = document.createElement('div');
+                element.className = "data-item-row";
+                element.style.borderLeft = `4px solid ${proximityIndicatorColor}`;
+                element.innerHTML = `
+                    <div>
+                        <strong>${e.name}</strong>
+                        <p style="font-size:0.75rem;color:var(--text-muted)">Location: ${e.location} • weight: ${e.weight}%</p>
+                    </div>
+                    <div style="text-align:right">
+                        <strong style="color:${proximityIndicatorColor}">${differenceDays} Days</strong>
+                        <p style="font-size:0.7rem;color:var(--text-muted)">Target: ${e.target}%</p>
+                    </div>
+                `;
+                container.appendChild(element);
+            });
+        }
+
+        // 2. SUBJECT MODULE CRUDS VIEW ENGINE PIPELINE
+        function renderSubjectsView() {
+            const matrix = document.getElementById('subjects-matrix-target');
+            const sortingMetric = document.getElementById('filter-subject-sort').value;
+            matrix.innerHTML = "";
+
+            let deepCopyArray = [...systemState.subjects];
+            if(sortingMetric === 'name') deepCopyArray.sort((a,b) => a.name.localeCompare(b.name));
+            if(sortingMetric === 'priority') deepCopyArray.sort((a,b) => b.priority.localeCompare(a.priority));
+            if(sortingMetric === 'grade') deepCopyArray.sort((a,b) => b.target - a.target);
+
+            deepCopyArray.forEach(s => {
+                const card = document.createElement('div');
+                card.className = "card";
+                card.style.borderTop = `6px solid ${s.color}`;
+                card.innerHTML = `
+                    <div class="card-header">
+                        <h3>${s.name}</h3>
+                        <span class="tag" style="background:var(--bg-input);color:${s.color}">${s.priority}</span>
+                    </div>
+                    <p style="font-size:0.8rem;margin-bottom:8px;"><strong>Instructor:</strong> ${s.teacher}</p>
+                    <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:12px;height:32px;overflow:hidden;">${s.note || 'No notes added.'}</p>
+                    <div style="font-size:0.8rem;margin-bottom:4px;display:flex;justify-content:space-between">
+                        <span>Current standing: <strong>${s.current}%</strong></span>
+                        <span>Target: <strong>${s.target}%</strong></span>
+                    </div>
+                    <div class="progress-bar-container" style="margin-bottom:14px;">
+                        <div class="progress-bar-fill" style="width:${Math.min(100, (s.current/s.target)*100)}%; background:${s.color}"></div>
+                    </div>
+                    <p style="font-size:0.8rem;margin-bottom:16px;">⏱️ Accumulated Focus: <strong>${s.hours} Hours</strong></p>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;">
+                        <button class="btn btn-secondary" style="padding:6px 12px;font-size:0.75rem;" onclick="openEditSubjectModal('${s.id}')">Edit</button>
+                        <button class="btn btn-danger" style="padding:6px 12px;font-size:0.75rem;" onclick="deleteSubjectNodeModule('${s.id}')">Delete</button>
+                    </div>
+                `;
+                matrix.appendChild(card);
+            });
+        }
+
+        function createNewSubjectNodeModule(event) {
+            event.preventDefault();
+            const payload = {
+                id: 'sub_' + Date.now(),
+                name: document.getElementById('sub-f-name').value,
+                color: document.getElementById('sub-f-color').value,
+                teacher: document.getElementById('sub-f-teacher').value,
+                note: document.getElementById('sub-f-note').value,
+                target: Number(document.getElementById('sub-f-target').value) || 100,
+                current: Number(document.getElementById('sub-f-current').value) || 0,
+                hours: Number(document.getElementById('sub-f-hours').value) || 0,
+                priority: document.getElementById('sub-f-priority').value
+            };
+            systemState.subjects.push(payload);
+            synchronizeStateToLocalStorage();
+            closeControlModalPortal();
+            renderSubjectsView();
+            hydrateGlobalFormSubjectSelectDropdowns();
+            dispatchSystemNotification("Subject Registered", `Module tracking assigned for ${payload.name}`);
+        }
+
+        function deleteSubjectNodeModule(id) {
+            if(confirm("Confirm destructive excision of this tracked subject vector? All tasks nested within will lose relationship mapping.")) {
+                systemState.subjects = systemState.subjects.filter(s => s.id !== id);
+                synchronizeStateToLocalStorage();
+                renderSubjectsView();
+                hydrateGlobalFormSubjectSelectDropdowns();
+            }
+        }
+
+        // 3. ADVANCED TASK TREE MATRIX ENGINE PIPELINE
+        function renderTasksView() {
+            const listContainer = document.getElementById('tasks-list-target');
+            const filterSubject = document.getElementById('filter-task-subject').value;
+            const filterPriority = document.getElementById('filter-task-priority').value;
+            const sortingMetric = document.getElementById('filter-task-sort').value;
+            
+            listContainer.innerHTML = "";
+            let processedTasks = [...systemState.tasks];
+
+            // Conditional Filtering Logic Blocks
+            if(filterSubject !== 'all') processedTasks = processedTasks.filter(t => t.subject === filterSubject);
+            if(filterPriority !== 'all') processedTasks = processedTasks.filter(t => t.priority === filterPriority);
+
+            // Sorting Performance Evaluation Matrix
+            if(sortingMetric === 'date') processedTasks.sort((a,b) => new Date(a.dueDate) - new Date(b.dueDate));
+            if(sortingMetric === 'priority') {
+                const weightMap = { 'Urgent': 4, 'High': 3, 'Medium': 2, 'Low': 1 };
+                processedTasks.sort((a,b) => (weightMap[b.priority] || 0) - (weightMap[a.priority] || 0));
+            }
+            if(sortingMetric === 'difficulty') {
+                const diffMap = { 'Extreme': 4, 'Hard': 3, 'Medium': 2, 'Easy': 1 };
+                processedTasks.sort((a,b) => (diffMap[b.difficulty] || 0) - (diffMap[a.difficulty] || 0));
+            }
+
+            if(processedTasks.length === 0) {
+                listContainer.innerHTML = `<p style="text-align:center;padding:40px;color:var(--text-muted)">No evaluation tasks found matching current filter matrices.</p>`;
+                return;
+            }
+
+            processedTasks.forEach(t => {
+                const match = systemState.subjects.find(sub => sub.id === t.subject);
+                const subColor = match ? match.color : "var(--text-muted)";
+                const subName = match ? match.name : "Unassigned Base General Work";
+
+                const wrapper = document.createElement('div');
+                wrapper.className = "card";
+                wrapper.style.borderLeft = `5px solid ${subColor}`;
+                wrapper.style.padding = "16px 24px";
+                wrapper.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div style="flex:1; min-width:250px;">
+                            <div style="display:flex; align-items:center; gap:12px;">
+                                <input type="checkbox" ${t.status === 'Completed' ? 'checked' : ''} style="transform:scale(1.3); cursor:pointer;" onchange="toggleTaskCompletionState('${t.id}')">
+                                <h3 style="${t.status === 'Completed' ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${t.title}</h3>
+                            </div>
+                            <p style="font-size:0.8rem; color:var(--text-muted); margin-top:4px; margin-left:26px;">${t.desc || 'No descriptions entered.'}</p>
+                            <div style="margin-left:26px; margin-top:6px; display:flex; gap:12px; font-size:0.75rem; color:var(--text-muted); flex-wrap:wrap;">
+                                <span>📖 ${subName}</span>
+                                <span>📅 Date: <strong>${t.dueDate}</strong> @ ${t.dueTime}</span>
+                                <span>⏳ Est: <strong>${t.estTime} mins</strong></span>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <span class="tag" style="background:rgba(255,255,255,0.05);color:var(--text-main)">💪 ${t.difficulty}</span>
+                            <span class="tag" style="background:rgba(88,101,242,0.1);color:${subColor}">${t.priority}</span>
+                            <button class="btn btn-secondary" style="padding:6px;border-radius:var(--radius-sm);" onclick="duplicateTaskTrackingVector('${t.id}')">📋</button>
+                            <button class="btn btn-danger" style="padding:6px;border-radius:var(--radius-sm);" onclick="deleteTaskTrackingVector('${t.id}')">🗑️</button>
+                        </div>
+                    </div>
+                `;
+                listContainer.appendChild(wrapper);
+            });
+        }
+
+        function createNewTaskTrackingVector(event) {
+            event.preventDefault();
+            const payload = {
+                id: 'task_' + Date.now(),
+                title: document.getElementById('task-f-title').value,
+                desc: document.getElementById('task-f-desc').value,
+                subject: document.getElementById('task-f-subject').value,
+                priority: document.getElementById('task-f-priority').value,
+                difficulty: document.getElementById('task-f-difficulty').value,
+                estTime: Number(document.getElementById('task-f-est').value) || 30,
+                dueDate: document.getElementById('task-f-date').value,
+                dueTime: document.getElementById('task-f-time').value,
+                status: "Not Started",
+                tags: document.getElementById('task-f-tags').value
+            };
+            systemState.tasks.push(payload);
+            synchronizeStateToLocalStorage();
+            closeControlModalPortal();
+            renderTasksView();
+            dispatchSystemNotification("Task Registered", `Assigned deadline objective: ${payload.title}`);
+        }
+
+        function toggleTaskCompletionState(id) {
+            const index = systemState.tasks.findIndex(t => t.id === id);
+            if(index !== -1) {
+                const originalState = systemState.tasks[index].status;
+                systemState.tasks[index].status = (originalState === 'Completed') ? 'In Progress' : 'Completed';
+                
+                // Track execution date history matching for streak validation mappings
+                if(systemState.tasks[index].status === 'Completed') {
+                    const stringifiedDate = new Date().toISOString().split('T')[0];
+                    if(!systemState.historyLog.includes(stringifiedDate)) systemState.historyLog.push(stringifiedDate);
+                }
+                
+                synchronizeStateToLocalStorage();
+                renderTasksView();
+            }
+        }
+
+        function duplicateTaskTrackingVector(id) {
+            const matched = systemState.tasks.find(t => t.id === id);
+            if(matched) {
+                const clone = {...matched, id: 'task_' + Date.now(), title: matched.title + " (Copy)"};
+                systemState.tasks.push(clone);
+                synchronizeStateToLocalStorage();
+                renderTasksView();
+            }
+        }
+
+        function deleteTaskTrackingVector(id) {
+            systemState.tasks = systemState.tasks.filter(t => t.id !== id);
+            synchronizeStateToLocalStorage();
+            renderTasksView();
+        }
+
+        function bulkTaskOperation(actionType) {
+            if(actionType === 'complete') {
+                systemState.tasks.forEach(t => t.status = 'Completed');
+                dispatchSystemNotification("Bulk Execution Complete", "All managed tasks moved to complete state vector.");
+            } else if(actionType === 'delete') {
+                if(confirm("Purge entire recorded system task log architecture?")) {
+                    systemState.tasks = [];
+                }
+            }
+            synchronizeStateToLocalStorage();
+            renderTasksView();
+        }
+
+        // 4. EXAM TRAVERSAL TRACKER MODULE PIPELINES
+        function renderExamsView() {
+            const targetMatrix = document.getElementById('exams-matrix-target');
+            targetMatrix.innerHTML = "";
+            if(systemState.exams.length === 0) {
+                targetMatrix.innerHTML = `<p style="color:var(--text-muted)">No active operational exam targets recorded.</p>`;
+                return;
+            }
+
+            systemState.exams.forEach(e => {
+                const deltaDays = Math.ceil((new Date(e.date) - new Date()) / (1000 * 60 * 60 * 24));
+                let colorVector = "var(--success)";
+                if(deltaDays <= 3) colorVector = "var(--danger)";
+                else if(deltaDays <= 7) colorVector = "var(--warning)";
+
+                const parentSubject = systemState.subjects.find(s => s.id === e.subject);
+                const stringSubjectName = parentSubject ? parentSubject.name : "General Unassigned Field";
+
+                const wrapperElement = document.createElement('div');
+                wrapperElement.className = "card";
+                wrapperElement.style.borderTop = `6px solid ${colorVector}`;
+                wrapperElement.innerHTML = `
+                    <div class="card-header">
+                        <h3>${e.name}</h3>
+                        <span class="tag" style="background:var(--bg-input);color:${colorVector}">Countdown: ${deltaDays} Days</span>
+                    </div>
+                    <p style="font-size:0.85rem;margin-bottom:6px;"><strong>Domain Framework:</strong> ${stringSubjectName}</p>
+                    <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:6px;">📍 Location Room Parameters: ${e.location}</p>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; font-size:0.8rem; background:var(--bg-input); padding:10px; border-radius:var(--radius-md)">
+                        <div>Weight Proportion: <strong>${e.weight}%</strong></div>
+                        <div>Target Vector Score: <strong>${e.target}%</strong></div>
+                        <div>Schedule Lock: <strong>${e.time}</strong></div>
+                        <div>Importance Factor: <strong>${e.importance}</strong></div>
+                    </div>
+                    <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+                        <button class="btn btn-danger" style="padding:6px 12px; font-size:0.75rem;" onclick="destroyExamTrackingNode('${e.id}')">Delete Entry</button>
+                    </div>
+                `;
+                targetMatrix.appendChild(wrapperElement);
+            });
+        }
+
+        function createNewExamTrackingNode(event) {
+            event.preventDefault();
+            const payload = {
+                id: 'exam_' + Date.now(),
+                name: document.getElementById('exam-f-name').value,
+                subject: document.getElementById('exam-f-subject').value,
+                date: document.getElementById('exam-f-date').value,
+                time: document.getElementById('exam-f-time').value,
+                location: document.getElementById('exam-f-location').value,
+                weight: Number(document.getElementById('exam-f-weight').value) || 10,
+                target: Number(document.getElementById('exam-f-target').value) || 85,
+                importance: document.getElementById('exam-f-importance').value
+            };
+            systemState.exams.push(payload);
+            synchronizeStateToLocalStorage();
+            closeControlModalPortal();
+            renderExamsView();
+            dispatchSystemNotification("Exam Entry Locked", `System alerted to evaluate prep protocols for ${payload.name}`);
+        }
+
+        function destroyExamTrackingNode(id) {
+            systemState.exams = systemState.exams.filter(e => e.id !== id);
+            synchronizeStateToLocalStorage();
+            renderExamsView();
+        }
+
+        // 5. INTERACTIVE TIME GRID ENGINE CALENDAR
+        let interfaceCalendarFocusPointer = new Date();
+
+        function populateCalendarEngineGrid() {
+            const layoutTarget = document.getElementById('calendar-grid-render-target');
+            const elementHeaderTitle = document.getElementById('calendar-month-title');
+            layoutTarget.innerHTML = "";
+
+            const absoluteYear = interfaceCalendarFocusPointer.getFullYear();
+            const absoluteMonth = interfaceCalendarFocusPointer.getMonth();
+
+            elementHeaderTitle.innerText = interfaceCalendarFocusPointer.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+            // Generate Day Framework Grid Header Names Labels
+            const systemDaysStringArray = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            systemDaysStringArray.forEach(day => {
+                const headerBox = document.createElement('div');
+                headerBox.className = "calendar-day-header";
+                headerBox.innerText = day;
+                layoutTarget.appendChild(headerBox);
+            });
+
+            const indexFirstDayPosition = new Date(absoluteYear, absoluteMonth, 1).getDay();
+            const accumulatedDaysCount = new Date(absoluteYear, absoluteMonth + 1, 0).getDate();
+
+            // Inject structural blank padding buffer components
+            for(let i = 0; i < indexFirstDayPosition; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.style.background = "transparent";
+                layoutTarget.appendChild(emptyCell);
+            }
+
+            // Loop generation through targeted active calendar days range
+            for(let numericalDayIndex = 1; numericalDayIndex <= accumulatedDaysCount; numericalDayIndex++) {
+                const currentIterationLoopDateObject = new Date(absoluteYear, absoluteMonth, numericalDayIndex);
+                const computedIsoDateString = currentIterationLoopDateObject.toISOString().split('T')[0];
+
+                const gridCell = document.createElement('div');
+                gridCell.className = "calendar-cell";
+                
+                // Compare equivalence matching targeting systemic live execution date context
+                if(new Date().toISOString().split('T')[0] === computedIsoDateString) {
+                    gridCell.classList.add('today');
+                }
+
+                gridCell.innerHTML = `<span class="day-num">${numericalDayIndex}</span><div class="calendar-events-holder" id="cal-node-holder-${computedIsoDateString}"></div>`;
+                gridCell.setAttribute('onclick', `triggerCalendarCellQuickTaskFormInsertion('${computedIsoDateString}')`);
+                layoutTarget.appendChild(gridCell);
+
+                // Intersect scan matches corresponding tasks mapping arrays structures
+                systemState.tasks.filter(t => t.dueDate === computedIsoDateString).forEach(t => {
+                    const holder = document.getElementById(`cal-node-holder-${computedIsoDateString}`);
+                    if(holder) {
+                        const eventTag = document.createElement('div');
+                        eventTag.className = "cal-event-dot";
+                        eventTag.innerText = `✔️ ${t.title}`;
+                        holder.appendChild(eventTag);
+                    }
+                });
+
+                // Intersect scan matching exam matrix targets arrays configurations
+                systemState.exams.filter(e => e.date === computedIsoDateString).forEach(e => {
+                    const holder = document.getElementById(`cal-node-holder-${computedIsoDateString}`);
+                    if(holder) {
+                        const eventTag = document.createElement('div');
+                        eventTag.className = "cal-event-dot";
+                        eventTag.style.background = "var(--danger)";
+                        eventTag.innerText = `🚨 EXAM: ${e.name}`;
+                        holder.appendChild(eventTag);
+                    }
+                });
+            }
+        }
+
+        function shiftCalendarMonth(deltaShiftValue) {
+            interfaceCalendarFocusPointer.setMonth(interfaceCalendarFocusPointer.getMonth() + deltaShiftValue);
+            populateCalendarEngineGrid();
+        }
+
+        function triggerCalendarCellQuickTaskFormInsertion(dateString) {
+            openControlModal('task');
+            const targetInputField = document.getElementById('task-f-date');
+            if(targetInputField) targetInputField.value = dateString;
+        }
+
+        // 6. PROCEDURAL SOUND-SYNTHESIZED POMODORO ENGINE
+        let pomodoroEngineInternalIntervalTimerRef = null;
+        let activeTimerDurationRemainingSeconds = 25 * 60;
+        let baselineConfiguredSessionLimitSeconds = 25 * 60;
+        let isTimerExecutionActive = false;
+        let dynamicStateEvaluationString = "focus"; // focus, shortBreak, longBreak
+
+        function setTimerConfigMode(minutesFocus, minutesBreak, modeLabelString) {
+            clearInterval(pomodoroEngineInternalIntervalTimerRef);
+            isTimerExecutionActive = false;
+            dynamicStateEvaluationString = "focus";
+            
+            baselineConfiguredSessionLimitSeconds = minutesFocus * 60;
+            activeTimerDurationRemainingSeconds = baselineConfiguredSessionLimitSeconds;
+            
+            document.getElementById('timer-state-label-string').innerText = `Focus Session Locked (${modeLabelString})`;
+            document.getElementById('timer-toggle-action-btn').innerText = "Start Focus";
+            
+            document.querySelectorAll('.timer-modes .btn').forEach(b => b.classList.remove('btn-primary'));
+            updateTimerCountDownUIDigitsDisplay();
+        }
+
+        function triggerCustomTimerPrompt() {
+            const inputVal = prompt("Enter targeted configuration focus duration threshold minutes:", "45");
+            const structuralParsedNum = Number(inputVal);
+            if(structuralParsedNum > 0) {
+                setTimerConfigMode(structuralParsedNum, 5, `Custom ${structuralParsedNum}m`);
+            }
+        }
+
+        function updateTimerCountDownUIDigitsDisplay() {
+            const minutesComputedValue = Math.floor(activeTimerDurationRemainingSeconds / 60);
+            const secondsComputedValue = activeTimerDurationRemainingSeconds % 60;
+            document.getElementById('timer-countdown-clock-digits').innerText = 
+                `${minutesComputedValue.toString().padStart(2, '0')}:${secondsComputedValue.toString().padStart(2, '0')}`;
+            
+            // Recompute SVG dashoffset geometric parameters
+            const circularCircumferenceFactor = 691;
+            const percentageProgressMetric = activeTimerDurationRemainingSeconds / baselineConfiguredSessionLimitSeconds;
+            const calculatedOffset = circularCircumferenceFactor * (1 - percentageProgressMetric);
+            document.getElementById('timer-progress-svg-circle').style.strokeDashoffset = calculatedOffset;
+        }
+
+        function toggleTimerExecutionState() {
+            if(isTimerExecutionActive) {
+                // Pause State Request Intervention
+                clearInterval(pomodoroEngineInternalIntervalTimerRef);
+                isTimerExecutionActive = false;
+                document.getElementById('timer-toggle-action-btn').innerText = "Resume Session";
+            } else {
+                // Activate/Execute Iteration Pipeline Block
+                isTimerExecutionActive = true;
+                document.getElementById('timer-toggle-action-btn').innerText = "Pause Timer";
+                
+                pomodoroEngineInternalIntervalTimerRef = setInterval(() => {
+                    if(activeTimerDurationRemainingSeconds > 0) {
+                        activeTimerDurationRemainingSeconds--;
+                        updateTimerCountDownUIDigitsDisplay();
+                    } else {
+                        executeTimerIntervalPeriodExhaustionTriggers();
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetTimerEngineState() {
+            clearInterval(pomodoroEngineInternalIntervalTimerRef);
+            isTimerExecutionActive = false;
+            activeTimerDurationRemainingSeconds = baselineConfiguredSessionLimitSeconds;
+            document.getElementById('timer-toggle-action-btn').innerText = "Start Focus";
+            updateTimerCountDownUIDigitsDisplay();
+        }
+
+        function skipTimerIntervalStep() {
+            executeTimerIntervalPeriodExhaustionTriggers();
+        }
+
+        function executeTimerIntervalPeriodExhaustionTriggers() {
+            clearInterval(pomodoroEngineInternalIntervalTimerRef);
+            isTimerExecutionActive = false;
+            triggerProceduralWebAudioAlertTone();
+
+            if(dynamicStateEvaluationString === 'focus') {
+                dispatchSystemNotification("Focus Period Exhausted", "Excellent workload processing. Initiate physical relaxation break interval.");
+                dynamicStateEvaluationString = 'break';
+                baselineConfiguredSessionLimitSeconds = 5 * 60; // 5 mins standard step fallback
+                document.getElementById('timer-state-label-string').innerText = "Interval Break Relaxation Sequence Active";
+            } else {
+                dispatchSystemNotification("Break Horizon Concluded", "Ecosystem restoration complete. Return to active configuration task focus state.");
+                dynamicStateEvaluationString = 'focus';
+                baselineConfiguredSessionLimitSeconds = 25 * 60;
+                document.getElementById('timer-state-label-string').innerText = "Focus Session Locked";
+            }
+            activeTimerDurationRemainingSeconds = baselineConfiguredSessionLimitSeconds;
+            document.getElementById('timer-toggle-action-btn').innerText = "Begin Next Phase";
+            updateTimerCountDownUIDigitsDisplay();
+        }
+
+        // Procedural Audio Synthesis via browser native Web Audio API
+        function triggerProceduralWebAudioAlertTone() {
+            try {
+                const contextAudioNode = new (window.AudioContext || window.webkitAudioContext)();
+                const primaryOscillatorInstance = contextAudioNode.createOscillator();
+                const dynamicGainControllerNode = contextAudioNode.createGain();
+                
+                primaryOscillatorInstance.type = 'sine';
+                primaryOscillatorInstance.frequency.setValueAtTime(587.33, contextAudioNode.currentTime); // D5 pitch signature
+                primaryOscillatorInstance.frequency.exponentialRampToValueAtTime(880, contextAudioNode.currentTime + 0.4);
+                
+                dynamicGainControllerNode.gain.setValueAtTime(0.2, contextAudioNode.currentTime);
+                dynamicGainControllerNode.gain.exponentialRampToValueAtTime(0.01, contextAudioNode.currentTime + 0.6);
+                
+                primaryOscillatorInstance.connect(dynamicGainControllerNode);
+                dynamicGainControllerNode.connect(contextAudioNode.destination);
+                
+                primaryOscillatorInstance.start();
+                primaryOscillatorInstance.stop(contextAudioNode.currentTime + 0.6);
+            } catch(e) {
+                console.warn("Audio Context initialization exception encountered.", e);
+            }
+        }
+
+        // 7. STRATEGIC GOALS MANAGEMENT SUBSYSTEM
+        function renderGoalsView() {
+            const container = document.getElementById('goals-list-target');
+            container.innerHTML = "";
+            if(systemState.goals.length === 0) {
+                container.innerHTML = `<p style="color:var(--text-muted)">No active strategic high level milestones defined.</p>`;
+                return;
+            }
+
+            systemState.goals.forEach(g => {
+                const row = document.createElement('div');
+                row.className = "card";
+                row.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <span class="tag" style="background:var(--bg-input);color:var(--accent);margin-bottom:6px;display:inline-block;">${g.type} Objective Vector</span>
+                            <h3 style="${g.completed ? 'text-decoration:line-through;color:var(--text-muted)' : ''}">${g.desc}</h3>
+                            <p style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">Target Horizon Deadline: <strong>${g.deadline}</strong></p>
+                        </div>
+                        <div style="display:flex;gap:10px;align-items:center;">
+                            <button class="btn ${g.completed ? 'btn-secondary' : ''}" style="padding:8px 14px; font-size:0.8rem;" onclick="toggleGoalCompletionStatus('${g.id}')">
+                                ${g.completed ? 'Reactivate Goal' : 'Mark Completed'}
+                            </button>
+                            <button class="btn btn-danger" style="padding:8px 12px; font-size:0.8rem;" onclick="purgeGoalTrackingElement('${g.id}')">🗑️</button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function createNewStrategicGoalTrackingElement(event) {
+            event.preventDefault();
+            const payload = {
+                id: 'goal_' + Date.now(),
+                type: document.getElementById('goal-f-type').value,
+                desc: document.getElementById('goal-f-desc').value,
+                deadline: document.getElementById('goal-f-deadline').value,
+                priority: document.getElementById('goal-f-priority').value,
+                completed: false
+            };
+            systemState.goals.push(payload);
+            synchronizeStateToLocalStorage();
+            closeControlModalPortal();
+            renderGoalsView();
+            dispatchSystemNotification("Milestone Registered", `Ecosystem tracking prioritized index: ${payload.desc}`);
+        }
+
+        function toggleGoalCompletionStatus(id) {
+            const goal = systemState.goals.find(g => g.id === id);
+            if(goal) {
+                goal.completed = !goal.completed;
+                if(goal.completed) {
+                    dispatchSystemNotification("Goal Accomplished Vector", `Strategic objective unlocked: ${goal.desc}`);
+                }
+                synchronizeStateToLocalStorage();
+                renderGoalsView();
+            }
+        }
+
+        function purgeGoalTrackingElement(id) {
+            systemState.goals = systemState.goals.filter(g => g.id !== id);
+            synchronizeStateToLocalStorage();
+            renderGoalsView();
+        }
+
+        // 8. DATA VISUALIZATION SYSTEMS (HTML5 CANVAS CUSTOM CHARTS)
+        function executeAnalyticsRenderPipelines() {
+            renderCustomManualCanvasBarChart();
+            renderCustomManualCanvasPieChart();
+            generateEcosystemActivityHeatmapSquares();
+            processSystemAchievementsEngine();
+        }
+
+        function renderCustomManualCanvasBarChart() {
+            const canvas = document.getElementById('canvas-chart-bar');
+            if(!canvas) return;
+            const ctx = canvas.getContext('2d');
+            
+            // Force precise dimensions constraints matching wrapper box structures
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+
+            // Mock Weekly Hours Matrix Data
+            const valuesBarMetricArray = [4.5, 6, 8.2, 3, 5.4, 7, 9];
+            const labelsBarMetricArray = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+            const baseLineHeightBuffer = canvas.height - 30;
+            const columnWidthSpacingFactor = (canvas.width - 40) / valuesBarMetricArray.length;
+            const maxValScaleCeiling = 12;
+
+            // Draw clean background horizontal baseline scales grid layout lines
+            ctx.strokeStyle = "rgba(255,255,255,0.05)";
+            ctx.lineWidth = 1;
+            for(let j = 1; j <= 4; j++) {
+                let hLevel = baseLineHeightBuffer - (j * (baseLineHeightBuffer / 4));
+                ctx.beginPath();
+                ctx.moveTo(30, hLevel);
+                ctx.lineTo(canvas.width, hLevel);
+                ctx.stroke();
+            }
+
+            valuesBarMetricArray.forEach((val, idx) => {
+                const calculatedColumnHeight = (val / maxValScaleCeiling) * (baseLineHeightBuffer - 20);
+                const coordinateXPosition = 40 + (idx * columnWidthSpacingFactor);
+                const coordinateYPosition = baseLineHeightBuffer - calculatedColumnHeight;
+
+                // Render Graphic Solid Geometric Fill Parameters
+                ctx.fillStyle = (idx === 6) ? "#4752c4" : "#5865f2";
+                ctx.fillRect(coordinateXPosition, coordinateYPosition, columnWidthSpacingFactor - 16, calculatedColumnHeight);
+
+                // Draw labels fonts structural definitions
+                ctx.fillStyle = "#b5bac1";
+                ctx.font = "11px system-ui";
+                ctx.fillText(labelsBarMetricArray[idx], coordinateXPosition + 4, baseLineHeightBuffer + 18);
+                ctx.fillText(`${val}h`, coordinateXPosition, coordinateYPosition - 6);
+            });
+        }
+
+        function renderCustomManualCanvasPieChart() {
+            const canvas = document.getElementById('canvas-chart-pie');
+            if(!canvas) return;
+            const ctx = canvas.getContext('2d');
+            
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            ctx.clearRect(0,0,canvas.width,canvas.height);
+
+            // Compute actual task data weights groupings allocations matrices
+            let categoryGroupingDataMap = { "Calculus": 3, "Physics Core": 2, "General Electives": 1 };
+            if(systemState.subjects.length > 0) {
+                categoryGroupingDataMap = {};
+                systemState.subjects.forEach(s => {
+                    const taskCount = systemState.tasks.filter(t => t.subject === s.id).length;
+                    categoryGroupingDataMap[s.name] = taskCount > 0 ? taskCount : 1;
+                });
+            }
+
+            const labelKeysArray = Object.keys(categoryGroupingDataMap);
+            const scalarDataValuesArray = Object.values(categoryGroupingDataMap);
+            const cumulativeSumValues = scalarDataValuesArray.reduce((acc, current) => acc + current, 0);
+
+            let pointerCurrentStartingRadialAngle = 0;
+            const coordinateCenterPositionX = canvas.width / 3;
+            const coordinateCenterPositionY = canvas.height / 2;
+            const radiusGeometricCircleMagnitude = Math.min(canvas.width, canvas.height) / 2.5;
+
+            const hexPaletteColorArray = ["#5865f2", "#da373c", "#f0b232", "#23a559", "#99aab5"];
+
+            scalarDataValuesArray.forEach((val, idx) => {
+                const angularSliceSliceMagnitude = (val / cumulativeSumValues) * (2 * Math.PI);
+                
+                ctx.fillStyle = hexPaletteColorArray[idx % hexPaletteColorArray.length];
+                ctx.beginPath();
+                ctx.moveTo(coordinateCenterPositionX, coordinateCenterPositionY);
+                ctx.arc(coordinateCenterPositionX, coordinateCenterPositionY, radiusGeometricCircleMagnitude, pointerCurrentStartingRadialAngle, pointerCurrentStartingRadialAngle + angularSliceSliceMagnitude);
+                ctx.closePath();
+                ctx.fill();
+
+                // Draw structural informational legend tags blocks references adjacent to chart
+                const verticalOffsetLegendSpacerIndex = 30 + (idx * 24);
+                ctx.fillRect(canvas.width - 150, verticalOffsetLegendSpacerIndex, 12, 12);
+                
+                ctx.fillStyle = "#f2f3f5";
+                ctx.font = "11px system-ui";
+                const textTruncationStringRawLabel = labelKeysArray[idx].substring(0, 16);
+                ctx.fillText(`${textTruncationStringRawLabel} (${val})`, canvas.width - 130, verticalOffsetLegendSpacerIndex + 10);
+
+                pointerCurrentStartingRadialAngle += angularSliceSliceMagnitude;
+            });
+        }
+
+        function generateEcosystemActivityHeatmapSquares() {
+            const elementTargetGridNode = document.getElementById('heatmap-render-target');
+            elementTargetGridNode.innerHTML = "";
+
+            const totalSimulatedSquaresCount = 105; // 15 columns x 7 rows standard grid layout
+            const structuralBaseTimeAnchor = new Date();
+            structuralBaseTimeAnchor.setDate(structuralBaseTimeAnchor.getDate() - totalSimulatedSquaresCount);
+
+            for(let squareIdx = 0; squareIdx < totalSimulatedSquaresCount; squareIdx++) {
+                structuralBaseTimeAnchor.setDate(structuralBaseTimeAnchor.getDate() + 1);
+                const computedFormattedStringDate = structuralBaseTimeAnchor.toISOString().split('T')[0];
+
+                const squareElementNode = document.createElement('div');
+                squareElementNode.className = "heatmap-cell";
+                squareElementNode.setAttribute('data-date', computedFormattedStringDate);
+
+                // Intersect date presence against structural tracking evaluation parameters
+                if(systemState.historyLog.includes(computedFormattedStringDate)) {
+                    squareElementNode.style.background = "var(--success)";
+                }
+
+                elementTargetGridNode.appendChild(squareElementNode);
+            }
+        }
+
+        // Automated Verification System Criteria Array Logic
+        const systemsAchievementsMatrixDefinitionArray = [
+            { id: "ach_1", title: "Ecosystem Genesis Launch", desc: "Instantiate your first workspace tracker module data.", check: () => systemState.subjects.length > 0 },
+            { id: "ach_2", title: "Objective Task Master", desc: "Log and maintain 5 concurrent tasks nodes.", check: () => systemState.tasks.length >= 3 },
+            { id: "ach_3", title: "Scholastic Perseverance", desc: "Maintain continuous system activity logs.", check: () => systemState.historyLog.length >= 3 },
+            { id: "ach_4", title: "High Level Ambition Set", desc: "Configure structural milestone goals array.", check: () => systemState.goals.length > 0 }
+        ];
+
+        function processSystemAchievementsEngine() {
+            const containerNode = document.getElementById('achievements-render-target');
+            if(!containerNode) return;
+            containerNode.innerHTML = "";
+
+            systemsAchievementsMatrixDefinitionArray.forEach(ach => {
+                const conditionEvaluationResultStatus = ach.check();
+                const box = document.createElement('div');
+                box.className = `badge-box ${conditionEvaluationResultStatus ? 'unlocked' : ''}`;
+                box.innerHTML = `
+                    <div class="badge-icon">${conditionEvaluationResultStatus ? '🏆' : '🔒'}</div>
+                    <div>
+                        <strong>${ach.title}</strong>
+                        <p style="font-size:0.75rem;color:var(--text-muted)">${ach.desc}</p>
+                    </div>
+                `;
+                containerNode.appendChild(box);
+            });
+        }
+
+        // 9. REPOSITORIES INTEGRITY AND BULK RESET UTILITIES
+        function hardResetAppEcosystemContextData() {
+            if(confirm("DANGER CRITICAL INTERVENTION WARNING: Executing destructive global format clear action. Wipe local storage context data map completely?")) {
+                localStorage.removeItem('studyplanz_v2_core_state');
+                location.reload();
+            }
+        }
+
+        function exportEcosystemStateDataDataPackage() {
+            const stringifiedPayloadData = JSON.stringify(systemState, null, 2);
+            const executionBlobContainer = new Blob([stringifiedPayloadData], { type: 'application/json' });
+            const temporaryAnchorElement = document.createElement('a');
+            temporaryAnchorElement.href = URL.createObjectURL(executionBlobContainer);
+            temporaryAnchorElement.download = `studyplanz_backup_state_${Date.now()}.json`;
+            temporaryAnchorElement.click();
+        }
+
+        function importEcosystemStateDataPackage(inputNodeRef) {
+            const processingFile = inputNodeRef.files[0];
+            if(!processingFile) return;
+            const executionFileReader = new FileReader();
+            executionFileReader.onload = function(event) {
+                try {
+                    const structuralExtractedObject = JSON.parse(event.target.result);
+                    if(structuralExtractedObject.subjects && structuralExtractedObject.tasks) {
+                        systemState = structuralExtractedObject;
+                        synchronizeStateToLocalStorage();
+                        location.reload();
+                    } else {
+                        alert("Invalid data structure configuration properties validation error.");
+                    }
+                } catch(e) {
+                    alert("Failure parsing transactional stream format parameters error.");
+                }
+            };
+            executionFileReader.readAsText(processingFile);
+        }
+
+        // GLOBAL INTEGRATED MASTER RUNTIME MODAL PORTAL FORM LAYOUT RENDERING INTERFACES
+        function openControlModal(interfaceFormTypeModelSelector) {
+            const overlayPortal = document.getElementById('master-modal-overlay-portal');
+            const targetContentBox = document.getElementById('modal-window-content-injection-box');
+            targetContentBox.innerHTML = "";
+
+            if(interfaceFormTypeModelSelector === 'subject') {
+                targetContentBox.innerHTML = `
+                    <h2 style="margin-bottom:16px;">Add Tracked Subject Node Module</h2>
+                    <form onsubmit="createNewSubjectNodeModule(event)">
+                        <div class="form-group"><label>Subject Academic Name Title</label><input type="text" id="sub-f-name" required placeholder="e.g., Organic Chemistry Principles"></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Accent Color Identifier</label><input type="color" id="sub-f-color" value="#5865f2"></div>
+                            <div class="form-group"><label>Academic Faculty/Instructor Name</label><input type="text" id="sub-f-teacher" required placeholder="Dr. Smith"></div>
+                        </div>
+                        <div class="form-group"><label>Strategic Target Grading Index (%)</label><input type="number" id="sub-f-target" value="90" max="100"></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Current Estimated Standing (%)</label><input type="number" id="sub-f-current" value="75"></div>
+                            <div class="form-group"><label>Initial Basal Studied Hours Log</label><input type="number" id="sub-f-hours" value="0"></div>
+                        </div>
+                        <div class="form-group">
+                            <label>Ecosystem Systemic Operational Priority</label>
+                            <select id="sub-f-priority"><option value="Low">Low</option><option value="Medium" selected>Medium</option><option value="High">High</option><option value="Urgent">Urgent</option></select>
+                        </div>
+                        <div class="form-group"><label>General Workspace Notes Summary</label><textarea id="sub-f-note" placeholder="Curriculum descriptions structures..."></textarea></div>
+                        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+                            <button type="button" class="btn btn-secondary" onclick="closeControlModalPortal()">Cancel</button>
+                            <button type="submit" class="btn">Commit Vector</button>
+                        </div>
+                    </form>
+                `;
+            } else if(interfaceFormTypeModelSelector === 'task') {
+                targetContentBox.innerHTML = `
+                    <h2 style="margin-bottom:16px;">Instantiate Advanced Task Objective</h2>
+                    <form onsubmit="createNewTaskTrackingVector(event)">
+                        <div class="form-group"><label>Task Operational Header String</label><input type="text" id="task-f-title" required placeholder="e.g., Read laboratory protocol sheets"></div>
+                        <div class="form-group"><label>Target Relationship Subject Matrix Node</label><select id="task-f-subject"></select></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Ecosystem Priority Matrix</label><select id="task-f-priority"><option value="Low">Low</option><option value="Medium" selected>Medium</option><option value="High">High</option><option value="Urgent">Urgent</option></select></div>
+                            <div class="form-group"><label>Cognitive Load Difficulty Parameter</label><select id="task-f-difficulty"><option value="Easy">Easy</option><option value="Medium" selected>Medium</option><option value="Hard">Hard</option><option value="Extreme">Extreme</option></select></div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Target End Date Deadline</label><input type="date" id="task-f-date" required value="2026-06-05"></div>
+                            <div class="form-group"><label>Schedule Horizon Lock Time</label><input type="time" id="task-f-time" value="23:59"></div>
+                        </div>
+                        <div class="form-group"><label>Estimated Duration Workload Window (Minutes)</label><input type="number" id="task-f-est" value="45"></div>
+                        <div class="form-group"><label>Organizational System Search Tags Mapping Token</label><input type="text" id="task-f-tags" placeholder="Lab, Assignment, Reading"></div>
+                        <div class="form-group"><label>Functional Workspace Execution Instructions</label><textarea id="task-f-desc" placeholder="Operational checklist constraints breakdown..."></textarea></div>
+                        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+                            <button type="button" class="btn btn-secondary" onclick="closeControlModalPortal()">Cancel</button>
+                            <button type="submit" class="btn">Deploy Objective</button>
+                        </div>
+                    </form>
+                `;
+                hydrateGlobalFormSubjectSelectDropdowns('task-f-subject');
+            } else if(interfaceFormTypeModelSelector === 'exam') {
+                targetContentBox.innerHTML = `
+                    <h2 style="margin-bottom:16px;">Log Impending Exam Matrix Entry</h2>
+                    <form onsubmit="createNewExamTrackingNode(event)">
+                        <div class="form-group"><label>Exam Header Descriptor</label><input type="text" id="exam-f-name" required placeholder="Final Examination Evaluation"></div>
+                        <div class="form-group"><label>Target Relationship Subject Node</label><select id="exam-f-subject"></select></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Calendar Examination Date</label><input type="date" id="exam-f-date" required value="2026-06-12"></div>
+                            <div class="form-group"><label>Lock Time Slot</label><input type="time" id="exam-f-time" value="09:00"></div>
+                        </div>
+                        <div class="form-group"><label>Structural Room parameters / Geographical Location</label><input type="text" id="exam-f-location" required placeholder="Academic Center Amphitheater B"></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Overall Course weight Allocation Percentage (%)</label><input type="number" id="exam-f-weight" value="25"></div>
+                            <div class="form-group"><label>Desired Target Performance Boundary (%)</label><input type="number" id="exam-f-target" value="90"></div>
+                        </div>
+                        <div class="form-group"><label>Importance Classification Matrix</label><select id="exam-f-importance"><option value="Low">Normal Standing</option><option value="Medium">Elevated Priority</option><option value="High" selected>Critical Horizon Grade Factor</option></select></div>
+                        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+                            <button type="button" class="btn btn-secondary" onclick="closeControlModalPortal()">Cancel</button>
+                            <button type="submit" class="btn">Lock Exam Schedule</button>
+                        </div>
+                    </form>
+                `;
+                hydrateGlobalFormSubjectSelectDropdowns('exam-f-subject');
+            } else if(interfaceFormTypeModelSelector === 'goal') {
+                targetContentBox.innerHTML = `
+                    <h2 style="margin-bottom:16px;">Instantiate Strategic Milestone Goal</h2>
+                    <form onsubmit="createNewStrategicGoalTrackingElement(event)">
+                        <div class="form-group"><label>Temporal Scope / Metric Type</label><select id="goal-f-type"><option value="Daily">Daily Horizon Step</option><option value="Weekly" selected>Weekly Milestones Run</option><option value="Monthly">Monthly Strategic Framework</option><option value="Yearly">Yearly Core Objective Goal</option></select></div>
+                        <div class="form-group"><label>Objective Success Condition Statement</label><input type="text" id="goal-f-desc" required placeholder="e.g., Maintain standard Pomodoro logs for 6 consecutive days"></div>
+                        <div class="form-row">
+                            <div class="form-group"><label>Expiration Horizon Target Date</label><input type="date" id="goal-f-deadline" required value="2026-06-30"></div>
+                            <div class="form-group"><label>Priority Strategy Map</label><select id="goal-f-priority"><option value="Low">Low</option><option value="Medium" selected>Medium</option><option value="High">High</option></select></div>
+                        </div>
+                        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+                            <button type="button" class="btn btn-secondary" onclick="closeControlModalPortal()">Cancel</button>
+                            <button type="submit" class="btn">Deploy Milestone</button>
+                        </div>
+                    </form>
+                `;
+            }
+
+            overlayPortal.style.display = "flex";
+        }
+
+        function closeControlModalPortal() {
+            document.getElementById('master-modal-overlay-portal').style.display = "none";
+        }
+
+        function closeControlModalOutsideClick(event) {
+            if(event.target.id === 'master-modal-overlay-portal') closeControlModalPortal();
+        }
+
+        function hydrateGlobalFormSubjectSelectDropdowns(targetElementSelectorId = null) {
+            if(targetElementSelectorId) {
+                const menuNode = document.getElementById(targetElementSelectorId);
+                if(!menuNode) return;
+                menuNode.innerHTML = "";
+                if(systemState.subjects.length === 0) {
+                    menuNode.innerHTML = `<option value="">Create a Subject first</option>`;
+                    return;
+                }
+                systemState.subjects.forEach(s => {
+                    menuNode.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+                });
+            } else {
+                // Hydrate filter tracking selection bars components maps
+                const filterTaskSubMenu = document.getElementById('filter-task-subject');
+                if(filterTaskSubMenu) {
+                    filterTaskSubMenu.innerHTML = `<option value="all">All Registered Subjects</option>`;
+                    systemState.subjects.forEach(s => {
+                        filterTaskSubMenu.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+                    });
+                }
+            }
+        }
+
+        // GLOBAL LIVE REPOSITORY SEARCH DISPATCH SYSTEMS
+        function triggerGlobalSearch(textCriteriaValue) {
+            const transformedLowerStr = textCriteriaValue.toLowerCase().trim();
+            if(transformedLowerStr === "") {
+                renderTasksView();
+                return;
+            }
+            switchView('tasks'); // Route view context space intentionally to task framework layout output list
+            const matchedRowsContainer = document.getElementById('tasks-list-target');
+            matchedRowsContainer.innerHTML = `<h4 style="margin-bottom:12px;color:var(--accent)">Global Search Intersect View results for "${textCriteriaValue}":</h4>`;
+            
+            const universalMatchingTaskResults = systemState.tasks.filter(t => 
+                t.title.toLowerCase().includes(transformedLowerStr) || 
+                (t.desc && t.desc.toLowerCase().includes(transformedLowerStr)) ||
+                (t.tags && t.tags.toLowerCase().includes(transformedLowerStr))
+            );
+
+            if(universalMatchingTaskResults.length === 0) {
+                matchedRowsContainer.innerHTML += `<p style="color:var(--text-muted)">No object definitions intersected standard search parameters across criteria matrices.</p>`;
+                return;
+            }
+
+            universalMatchingTaskResults.forEach(t => {
+                const elementRow = document.createElement('div');
+                elementRow.className = "data-item-row";
+                elementRow.innerHTML = `<div><strong>${t.title}</strong><p style="font-size:0.75rem;color:var(--text-muted)">Scope Path: Tasks Database Vector Map • Date Lock: ${t.dueDate}</p></div><span class="tag" style="background:var(--bg-card);color:var(--accent)">${t.priority}</span>`;
+                matchedRowsContainer.appendChild(elementRow);
+            });
+        }
+
+        // AMBIENT STUDY LO-FI OSCILLATING AUDIO AUDIO INTERACTION STREAM PIPELINE
+        let proceduralAudioSynthContextPointer = null;
+        let syntheticOscillatorModulatorNode1 = null;
+        let syntheticOscillatorModulatorNode2 = null;
+        let audioSynthToggleControlFlag = false;
+
+        function toggleAudioSynthesizer() {
+            const uiBtnElementRef = document.getElementById('synth-audio-toggle');
+            if(audioSynthToggleControlFlag) {
+                // Halt Generation Streams Immediately
+                if(syntheticOscillatorModulatorNode1) { syntheticOscillatorModulatorNode1.stop(); syntheticOscillatorModulatorNode1.disconnect(); }
+                if(syntheticOscillatorModulatorNode2) { syntheticOscillatorModulatorNode2.stop(); syntheticOscillatorModulatorNode2.disconnect(); }
+                audioSynthToggleControlFlag = false;
+                uiBtnElementRef.innerText = "Play Stream";
+                uiBtnElementRef.classList.remove('btn-danger');
+            } else {
+                // Initialize wave generators structural frequencies setups
+                try {
+                    proceduralAudioSynthContextPointer = new (window.AudioContext || window.webkitAudioContext)();
+                    
+                    syntheticOscillatorModulatorNode1 = proceduralAudioSynthContextPointer.createOscillator();
+                    syntheticOscillatorModulatorNode2 = proceduralAudioSynthContextPointer.createOscillator();
+                    
+                    const lowFreqBinauralFilterGainNode1 = proceduralAudioSynthContextPointer.createGain();
+                    const lowFreqBinauralFilterGainNode2 = proceduralAudioSynthContextPointer.createGain();
+                    
+                    syntheticOscillatorModulatorNode1.type = 'triangle';
+                    syntheticOscillatorModulatorNode1.frequency.setValueAtTime(120, proceduralAudioSynthContextPointer.currentTime); // Low resonance base frequency
+                    
+                    syntheticOscillatorModulatorNode2.type = 'sine';
+                    syntheticOscillatorModulatorNode2.frequency.setValueAtTime(124, proceduralAudioSynthContextPointer.currentTime); // 4Hz binaural differential wave delta lock
+                    
+                    lowFreqBinauralFilterGainNode1.gain.setValueAtTime(0.08, proceduralAudioSynthContextPointer.currentTime);
+                    lowFreqBinauralFilterGainNode2.gain.setValueAtTime(0.05, proceduralAudioSynthContextPointer.currentTime);
+                    
+                    syntheticOscillatorModulatorNode1.connect(lowFreqBinauralFilterGainNode1);
+                    lowFreqBinauralFilterGainNode1.connect(proceduralAudioSynthContextPointer.destination);
+                    
+                    syntheticOscillatorModulatorNode2.connect(lowFreqBinauralFilterGainNode2);
+                    lowFreqBinauralFilterGainNode2.connect(proceduralAudioSynthContextPointer.destination);
+                    
+                    syntheticOscillatorModulatorNode1.start();
+                    syntheticOscillatorModulatorNode2.start();
+                    
+                    audioSynthToggleControlFlag = true;
+                    uiBtnElementRef.innerText = "Halt Stream";
+                    uiBtnElementRef.classList.add('btn-danger');
+                } catch(err) {
+                    console.error("Browser security policy restrictions blocked structural synthesizer execution pipelines.", err);
+                }
+            }
+        }
+
+        // DOM MASTER BOOTSTRAP INITIALIZATION ENGINE HOOK
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStateFromLocalStorage();
+            executeSystemClockEngineLoop();
+            setInterval(executeSystemClockEngineLoop, 1000);
+            hydrateGlobalFormSubjectSelectDropdowns();
+            renderDashboardView();
+        });
+    </script>
+</body>
+</html>
